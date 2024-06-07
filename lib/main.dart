@@ -1,11 +1,16 @@
 import 'dart:async';
-
 import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:share/share.dart';
+import 'package:flutter_background/flutter_background.dart';
 
-void main() => runApp(App());
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(App());
+}
 
 class App extends StatefulWidget {
   @override
@@ -16,14 +21,56 @@ class _AppState extends State<App> {
   String _locationMessage = "";
   LatLng? _currentPosition;
   GoogleMapController? _controller;
-  StreamSubscription<Position>? positionStream;
   Marker? currentLocationMarker;
+  Timer? _timer;
+  final FlutterLocalNotificationsPlugin flutterLocalNotificationsPlugin =
+      FlutterLocalNotificationsPlugin();
+
+  @override
+  void initState() {
+    super.initState();
+    _initNotifications();
+    _requestPermissions();
+    _startLocationUpdates(); // Start location updates automatically
+  }
+
+  Future<void> _requestPermissions() async {
+    bool isGranted = await Permission.ignoreBatteryOptimizations.isGranted;
+
+    if (!isGranted) {
+      isGranted = await Permission.ignoreBatteryOptimizations.request().isGranted;
+    }
+
+    if (!isGranted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Battery optimization permissions are denied.')),
+      );
+      return;
+    }
+
+    bool hasPermissions = await FlutterBackground.hasPermissions;
+    if (!hasPermissions) {
+      bool success = await FlutterBackground.initialize();
+      if (!success) return;
+    }
+
+    await FlutterBackground.enableBackgroundExecution();
+  }
+
+  Future<void> _initNotifications() async {
+    const AndroidInitializationSettings initializationSettingsAndroid =
+        AndroidInitializationSettings('@mipmap/ic_launcher');
+
+    final InitializationSettings initializationSettings =
+        InitializationSettings(android: initializationSettingsAndroid);
+
+    await flutterLocalNotificationsPlugin.initialize(initializationSettings);
+  }
 
   Future<void> _determinePosition() async {
     bool serviceEnabled;
     LocationPermission permission;
 
-    print('Checking if location services are enabled...');
     serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -55,6 +102,7 @@ class _AppState extends State<App> {
     setState(() {
       _currentPosition = LatLng(position.latitude, position.longitude);
       _locationMessage = 'Current position: $_currentPosition';
+      print(_locationMessage); // Log the location message
       _updateMarkerAndCamera();
     });
   }
@@ -64,15 +112,14 @@ class _AppState extends State<App> {
     var locationOptions = const LocationSettings(
         accuracy: LocationAccuracy.high, distanceFilter: 10);
 
-    positionStream =
-        Geolocator.getPositionStream(locationSettings: locationOptions)
-            .listen((Position position) {
+    Geolocator.getPositionStream(locationSettings: locationOptions)
+        .listen((Position position) {
       setState(() {
         _currentPosition = LatLng(position.latitude, position.longitude);
-        _locationMessage = position == null
-            ? 'Unknown'
-            : '${position.latitude}, ${position.longitude}';
+        _locationMessage = '${position.latitude}, ${position.longitude}';
+        print(_locationMessage); // Log the location message
         _updateMarkerAndCamera();
+        _showNotification(_locationMessage);
       });
     });
   }
@@ -100,16 +147,36 @@ class _AppState extends State<App> {
     Share.share(text);
   }
 
-  @override
-  void dispose() {
-    positionStream?.cancel();
-    super.dispose();
+  Future<void> _showNotification(String message) async {
+    const AndroidNotificationDetails androidPlatformChannelSpecifics =
+        AndroidNotificationDetails(
+      'location_channel_id',
+      'Location Updates',
+      importance: Importance.max,
+      priority: Priority.high,
+      showWhen: false,
+    );
+    const NotificationDetails platformChannelSpecifics =
+        NotificationDetails(android: androidPlatformChannelSpecifics);
+    await flutterLocalNotificationsPlugin.show(
+      0,
+      'Location Update',
+      message,
+      platformChannelSpecifics,
+      payload: 'item x',
+    );
+  }
+
+  void _startLocationUpdates() {
+    _timer = Timer.periodic(Duration(seconds: 10), (timer) {
+      getLocation();
+    });
   }
 
   @override
-  void initState() {
-    super.initState();
-    getLocation();
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
   }
 
   @override
@@ -148,17 +215,7 @@ class _AppState extends State<App> {
                   Text(_locationMessage),
                   ElevatedButton(
                     onPressed: () {
-                      getLocation();
-                    },
-                    child: const Text("Find Location"),
-                  ),
-                  ElevatedButton(
-                    onPressed: () {
-                      if (_currentPosition != null) {
-                        _shareLocation();
-                      } else {
-                        print('Location not available.');
-                      }
+                      _shareLocation();
                     },
                     child: const Text("Share Location"),
                   ),

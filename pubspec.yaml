@@ -35,12 +35,16 @@ dependencies:
   firebase_core:
   cloud_firestore:
   share:
+  flutter_background:
+  flutter_local_notifications:
+  permission_handler:
 
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.2
   geolocator: ^11.1.0
+  flutter_background_service: ^5.0.5
 
 dev_dependencies:
   flutter_test:
