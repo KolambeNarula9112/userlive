@@ -1,7 +1,9 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:share/share.dart';
 
 void main() => runApp(App());
 
@@ -27,20 +29,16 @@ class _AppState extends State<App> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Location services are disabled.')),
       );
-      print('Location services are disabled.');
       return;
     }
 
-    print('Checking location permissions...');
     permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
-      print('Location permission denied. Requesting permission...');
       permission = await Geolocator.requestPermission();
       if (permission == LocationPermission.denied) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Location permissions are denied.')),
         );
-        print('Location permissions are denied.');
         return;
       }
     }
@@ -49,23 +47,19 @@ class _AppState extends State<App> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Location permissions are permanently denied.')),
       );
-      print('Location permissions are permanently denied.');
       return;
     }
 
-    print('Fetching current position...');
     Position position = await Geolocator.getCurrentPosition(
         desiredAccuracy: LocationAccuracy.high);
     setState(() {
       _currentPosition = LatLng(position.latitude, position.longitude);
       _locationMessage = 'Current position: $_currentPosition';
-      print('Current position: $_currentPosition');
       _updateMarkerAndCamera();
     });
   }
 
   void getLocation() async {
-    print('Initializing location updates...');
     await _determinePosition();
     var locationOptions = const LocationSettings(
         accuracy: LocationAccuracy.high, distanceFilter: 10);
@@ -79,10 +73,8 @@ class _AppState extends State<App> {
             ? 'Unknown'
             : '${position.latitude}, ${position.longitude}';
         _updateMarkerAndCamera();
-        print('Updated position: $_locationMessage');
       });
     });
-    print('Location stream started');
   }
 
   void _updateMarkerAndCamera() {
@@ -94,29 +86,30 @@ class _AppState extends State<App> {
             zoom: 14.0,
           ),
         ));
-        print('Camera moved to: $_currentPosition');
       }
 
       currentLocationMarker = Marker(
         markerId: const MarkerId('currentLocation'),
         position: _currentPosition!,
       );
-      print('Marker updated to: $_currentPosition');
     }
+  }
+
+  void _shareLocation() {
+    String text = 'Check out my current location: $_currentPosition';
+    Share.share(text);
   }
 
   @override
   void dispose() {
     positionStream?.cancel();
     super.dispose();
-    print('Disposed and position stream cancelled.');
   }
 
   @override
   void initState() {
     super.initState();
     getLocation();
-    print('Initialization complete');
   }
 
   @override
@@ -134,7 +127,6 @@ class _AppState extends State<App> {
               ),
               onMapCreated: (GoogleMapController controller) {
                 _controller = controller;
-                print('Google Map created');
                 if (_currentPosition != null) {
                   _controller?.animateCamera(CameraUpdate.newCameraPosition(
                     CameraPosition(
@@ -142,7 +134,6 @@ class _AppState extends State<App> {
                       zoom: 14.0,
                     ),
                   ));
-                  print('Initial camera position set to: $_currentPosition');
                 }
               },
               markers: currentLocationMarker != null
@@ -158,9 +149,18 @@ class _AppState extends State<App> {
                   ElevatedButton(
                     onPressed: () {
                       getLocation();
-                      print("Find Location button tapped");
                     },
                     child: const Text("Find Location"),
+                  ),
+                  ElevatedButton(
+                    onPressed: () {
+                      if (_currentPosition != null) {
+                        _shareLocation();
+                      } else {
+                        print('Location not available.');
+                      }
+                    },
+                    child: const Text("Share Location"),
                   ),
                 ],
               ),
