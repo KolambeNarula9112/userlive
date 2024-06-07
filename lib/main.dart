@@ -15,28 +15,32 @@ class _AppState extends State<App> {
   LatLng? _currentPosition;
   GoogleMapController? _controller;
   StreamSubscription<Position>? positionStream;
+  Marker? currentLocationMarker;
 
   Future<void> _determinePosition() async {
     bool serviceEnabled;
     LocationPermission permission;
 
-    // Check if location services are enabled.
+    print('Checking if location services are enabled...');
     serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Location services are disabled.')),
       );
+      print('Location services are disabled.');
       return;
     }
 
-    // Check location permissions.
+    print('Checking location permissions...');
     permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
+      print('Location permission denied. Requesting permission...');
       permission = await Geolocator.requestPermission();
       if (permission == LocationPermission.denied) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Location permissions are denied.')),
         );
+        print('Location permissions are denied.');
         return;
       }
     }
@@ -45,59 +49,67 @@ class _AppState extends State<App> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Location permissions are permanently denied.')),
       );
+      print('Location permissions are permanently denied.');
       return;
     }
 
-    // When permissions are granted, fetch the current position.
+    print('Fetching current position...');
     Position position = await Geolocator.getCurrentPosition(
         desiredAccuracy: LocationAccuracy.high);
     setState(() {
       _currentPosition = LatLng(position.latitude, position.longitude);
       _locationMessage = 'Current position: $_currentPosition';
-      print(_locationMessage);
+      print('Current position: $_currentPosition');
+      _updateMarkerAndCamera();
     });
-
-    if (_controller != null) {
-      _controller?.animateCamera(CameraUpdate.newCameraPosition(
-        CameraPosition(
-          target: _currentPosition!,
-          zoom: 14.0,
-        ),
-      ));
-    }
   }
 
   void getLocation() async {
+    print('Initializing location updates...');
     await _determinePosition();
-    var locationOptions = LocationSettings(accuracy: LocationAccuracy.high, distanceFilter: 10);
+    var locationOptions = const LocationSettings(
+        accuracy: LocationAccuracy.high, distanceFilter: 10);
 
-    positionStream = Geolocator.getPositionStream(locationSettings: locationOptions)
-        .listen((Position position) {
+    positionStream =
+        Geolocator.getPositionStream(locationSettings: locationOptions)
+            .listen((Position position) {
       setState(() {
         _currentPosition = LatLng(position.latitude, position.longitude);
         _locationMessage = position == null
             ? 'Unknown'
             : '${position.latitude}, ${position.longitude}';
-
-        if (_controller != null) {
-          _controller?.animateCamera(CameraUpdate.newCameraPosition(
-            CameraPosition(
-              target: _currentPosition!,
-              zoom: 14.0,
-            ),
-          ));
-        }
-
-        print(_locationMessage);
+        _updateMarkerAndCamera();
+        print('Updated position: $_locationMessage');
       });
     });
     print('Location stream started');
+  }
+
+  void _updateMarkerAndCamera() {
+    if (_currentPosition != null) {
+      if (_controller != null) {
+        _controller?.animateCamera(CameraUpdate.newCameraPosition(
+          CameraPosition(
+            target: _currentPosition!,
+            zoom: 14.0,
+          ),
+        ));
+        print('Camera moved to: $_currentPosition');
+      }
+
+      currentLocationMarker = Marker(
+        markerId: const MarkerId('currentLocation'),
+        position: _currentPosition!,
+      );
+      print('Marker updated to: $_currentPosition');
+    }
   }
 
   @override
   void dispose() {
     positionStream?.cancel();
     super.dispose();
+    print('Disposed and position stream cancelled.');
   }
 
   @override
@@ -122,14 +134,19 @@ class _AppState extends State<App> {
               ),
               onMapCreated: (GoogleMapController controller) {
                 _controller = controller;
+                print('Google Map created');
+                if (_currentPosition != null) {
+                  _controller?.animateCamera(CameraUpdate.newCameraPosition(
+                    CameraPosition(
+                      target: _currentPosition!,
+                      zoom: 14.0,
+                    ),
+                  ));
+                  print('Initial camera position set to: $_currentPosition');
+                }
               },
-              markers: _currentPosition != null
-                  ? {
-                      Marker(
-                        markerId: MarkerId('currentLocation'),
-                        position: _currentPosition!,
-                      ),
-                    }
+              markers: currentLocationMarker != null
+                  ? {currentLocationMarker!}
                   : {},
             ),
             Align(
