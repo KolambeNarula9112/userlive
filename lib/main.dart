@@ -17,7 +17,7 @@ class App extends StatefulWidget {
   _AppState createState() => _AppState();
 }
 
-class _AppState extends State<App> {
+class _AppState extends State<App> with WidgetsBindingObserver {
   String _locationMessage = "";
   LatLng? _currentPosition;
   GoogleMapController? _controller;
@@ -29,16 +29,52 @@ class _AppState extends State<App> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this); // Add observer
     _initNotifications();
     _requestPermissions();
     _startLocationUpdates(); // Start location updates automatically
   }
 
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+  super.didChangeAppLifecycleState(state);
+  switch (state) {
+    case AppLifecycleState.resumed:
+      // App is in foreground
+      print('AppLifecycleState.resumed');
+      _startLocationUpdates();
+      break;
+    case AppLifecycleState.inactive:
+      // App is inactive (not receiving user input, not paused)
+      print('AppLifecycleState.inactive');
+      _startLocationUpdates();
+      break;
+    case AppLifecycleState.paused:
+      // App is in background
+      print('AppLifecycleState.paused');
+      _stopLocationUpdates();
+      _startLocationUpdates();
+      _determinePosition(); // Log the location when paused
+      break;
+    case AppLifecycleState.detached:
+      // App is detached (still running in background but detached from any view)
+      print('AppLifecycleState.detached');
+      _startLocationUpdates();
+      break;
+    case AppLifecycleState.hidden:
+      // App is hidden (on platforms that support it, otherwise it's the same as paused)
+      print('AppLifecycleState.hidden');
+      _startLocationUpdates();
+      _determinePosition(); // Log the location when hidden
+      break;
+  }
+}
+
   Future<void> _requestPermissions() async {
     bool isGranted = await Permission.ignoreBatteryOptimizations.isGranted;
 
     if (!isGranted) {
-      isGranted = await Permission.ignoreBatteryOptimizations.request().isGranted;
+      isGranted =
+          await Permission.ignoreBatteryOptimizations.request().isGranted;
     }
 
     if (!isGranted) {
@@ -168,13 +204,18 @@ class _AppState extends State<App> {
   }
 
   void _startLocationUpdates() {
-    _timer = Timer.periodic(Duration(seconds: 10), (timer) {
+    _timer = Timer.periodic(const Duration(seconds: 3), (timer) {
       getLocation();
     });
   }
 
+  void _stopLocationUpdates() {
+    _timer?.cancel();
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     super.dispose();
   }
@@ -182,7 +223,6 @@ class _AppState extends State<App> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Flutter Demo',
       home: Scaffold(
         appBar: AppBar(title: const Text("Location Services")),
         body: Stack(
@@ -203,9 +243,8 @@ class _AppState extends State<App> {
                   ));
                 }
               },
-              markers: currentLocationMarker != null
-                  ? {currentLocationMarker!}
-                  : {},
+              markers:
+                  currentLocationMarker != null ? {currentLocationMarker!} : {},
             ),
             Align(
               alignment: Alignment.bottomCenter,
