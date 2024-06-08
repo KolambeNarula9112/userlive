@@ -6,9 +6,19 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:share/share.dart';
 import 'package:flutter_background/flutter_background.dart';
+import 'package:workmanager/workmanager.dart';
+
+
+void callbackDispatcher() {
+  Workmanager().executeTask((taskName, inputData) {
+    debugPrint('Task being executed: $taskName');
+    return Future.value(true);
+  });
+}
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  Workmanager().initialize(callbackDispatcher);
   runApp(App());
 }
 
@@ -204,9 +214,10 @@ class _AppState extends State<App> with WidgetsBindingObserver {
   }
 
   void _startLocationUpdates() {
-    _timer = Timer.periodic(const Duration(seconds: 3), (timer) {
-      getLocation();
-    });
+    getLocation();
+    // _timer = Timer.periodic(const Duration(seconds: 3), (timer) {
+    //   getLocation();
+    // });
   }
 
   void _stopLocationUpdates() {
@@ -254,7 +265,11 @@ class _AppState extends State<App> with WidgetsBindingObserver {
                   Text(_locationMessage),
                   ElevatedButton(
                     onPressed: () {
-                      _shareLocation();
+                      debugPrint('!@#!@#!@# 1');
+                      Workmanager().registerOneOffTask('taskOne', 'BackUp');
+                      debugPrint('!@#!@#!@# 2');
+                      
+                      // _shareLocation();
                     },
                     child: const Text("Share Location"),
                   ),

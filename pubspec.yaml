@@ -30,14 +30,20 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  #to display maps
   google_maps_flutter: 
-  location:
   firebase_core:
   cloud_firestore:
+  #to share the location
   share:
+  #permisiion for background
   flutter_background:
+  #location notification
   flutter_local_notifications:
+  #permission handle 
   permission_handler:
+  workmanager:
+  
 
 
   # The following adds the Cupertino Icons font to your application.
@@ -45,6 +51,7 @@ dependencies:
   cupertino_icons: ^1.0.2
   geolocator: ^11.1.0
   flutter_background_service: ^5.0.5
+  shared_preferences: ^2.2.3
 
 dev_dependencies:
   flutter_test:
