@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'dart:async';
 import 'package:flutter_background/flutter_background.dart';
 import 'package:userlive/realtime.dart';
 import 'package:android_alarm_manager_plus/android_alarm_manager_plus.dart';
