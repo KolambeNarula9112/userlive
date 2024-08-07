@@ -13,21 +13,25 @@ class BackgroundTaskPage extends StatefulWidget {
 
 class _BackgroundTaskPageState extends State<BackgroundTaskPage> {
   Timer? _timer;
+  Timer? _movingPointerTimer;
   Position? _currentPosition;
   GoogleMapController? _mapController;
-  static const LatLng _center = LatLng(37.7749, -122.4194);
   String _locationMessage = "";
+  LatLng _movingPosition = LatLng(37.7749, -122.4194); // Initial position for the moving marker
+  Set<Marker> _markers = {}; // Set to hold markers
 
   @override
   void initState() {
     super.initState();
     startPeriodicTask();
     _getCurrentLocation();
+    _startMovingPointer(); // Start moving pointer
   }
 
   @override
   void dispose() {
     _timer?.cancel();
+    _movingPointerTimer?.cancel(); // Cancel the moving pointer timer
     channel.sink.close(); // Close WebSocket connection
     super.dispose();
   }
@@ -74,6 +78,13 @@ class _BackgroundTaskPageState extends State<BackgroundTaskPage> {
       _currentPosition = position;
       _locationMessage =
           "Lat: ${position.latitude}, Lng: ${position.longitude}";
+      // Update the initial moving position
+      _movingPosition = LatLng(position.latitude, position.longitude);
+      _markers.add(Marker(
+        markerId: MarkerId('current_location'),
+        position: _movingPosition,
+        infoWindow: InfoWindow(title: 'Current Location'),
+      ));
     });
 
     if (_mapController != null) {
@@ -84,11 +95,44 @@ class _BackgroundTaskPageState extends State<BackgroundTaskPage> {
 
   void _onMapCreated(GoogleMapController controller) {
     _mapController = controller;
+    setState(() {
+      // Add the initial marker when the map is created
+      _markers.add(Marker(
+        markerId: MarkerId('moving_marker'),
+        position: _movingPosition,
+        infoWindow: InfoWindow(title: 'Moving Pointer'),
+      ));
+    });
+  }
+
+  void _startMovingPointer() {
+    _movingPointerTimer = Timer.periodic(const Duration(seconds: 2), (timer) {
+      setState(() {
+        // Update the moving position (for example, moving it in a circular path)
+        _movingPosition = LatLng(
+          _movingPosition.latitude + 0.0001, // Change latitude slightly
+          _movingPosition.longitude + 0.0001, // Change longitude slightly
+        );
+
+        // Update the marker position
+        _markers.removeWhere((marker) => marker.markerId.value == 'moving_marker'); // Remove the old marker
+        _markers.add(Marker(
+          markerId: MarkerId('moving_marker'),
+          position: _movingPosition,
+          infoWindow: InfoWindow(title: 'Moving Pointer'),
+        ));
+      });
+    });
   }
 
   void _shareLocation() {
-    String text = 'Check out my current location: $_currentPosition';
-    Share.share(text);
+    if (_currentPosition != null) {
+      String text = 'Check out my current location: Lat: ${_currentPosition!.latitude}, Lng: ${_currentPosition!.longitude}';
+      Share.share(text);
+      _sendLocationToServer(); // Send location to WebSocket
+    } else {
+      print('Current position is not available for sharing.');
+    }
   }
 
   void _sendLocationToServer() {
@@ -98,7 +142,7 @@ class _BackgroundTaskPageState extends State<BackgroundTaskPage> {
       channel.sink.add(locationMessage);
     }
   }
-
+   
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -118,6 +162,7 @@ class _BackgroundTaskPageState extends State<BackgroundTaskPage> {
                   ),
                   myLocationEnabled: true,
                   myLocationButtonEnabled: true,
+                  markers: _markers, 
                 ),
                 Positioned(
                   bottom: 20,
