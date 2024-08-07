@@ -32,7 +32,7 @@ class _BackgroundTaskPageState extends State<BackgroundTaskPage> {
   void dispose() {
     _timer?.cancel();
     _movingPointerTimer?.cancel(); // Cancel the moving pointer timer
-    channel.sink.close(); // Close WebSocket connection
+    WebSocketService().dispose(); // Close WebSocket connection
     super.dispose();
   }
 
@@ -139,7 +139,7 @@ class _BackgroundTaskPageState extends State<BackgroundTaskPage> {
     if (_currentPosition != null) {
       final locationMessage =
           'Lat: ${_currentPosition!.latitude}, Lng: ${_currentPosition!.longitude}';
-      channel.sink.add(locationMessage);
+      WebSocketService().socket.emit('location-update', locationMessage); // Emit the message to the server
     }
   }
    
@@ -162,7 +162,7 @@ class _BackgroundTaskPageState extends State<BackgroundTaskPage> {
                   ),
                   myLocationEnabled: true,
                   myLocationButtonEnabled: true,
-                  markers: _markers, 
+                  markers: _markers, // Pass the set of markers to the map
                 ),
                 Positioned(
                   bottom: 20,
@@ -176,11 +176,10 @@ class _BackgroundTaskPageState extends State<BackgroundTaskPage> {
                         child: const Text("Share Location"),
                       ),
                       // Display WebSocket messages
-                      StreamBuilder(
-                        stream: channel.stream,
+                     StreamBuilder<String>(
+                        stream: WebSocketService().coords.stream, // Use the stream from WebSocketService
                         builder: (context, snapshot) {
-                          if (snapshot.connectionState ==
-                              ConnectionState.waiting) {
+                          if (snapshot.connectionState == ConnectionState.waiting) {
                             return CircularProgressIndicator();
                           }
                           return Text(
