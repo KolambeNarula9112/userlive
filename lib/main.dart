@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_background/flutter_background.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:userlive/realtime.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:android_alarm_manager_plus/android_alarm_manager_plus.dart';
+import 'dart:async';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,6 +27,10 @@ void main() async {
   initializeAlarmManager();
 }
 
+final WebSocketChannel channel = WebSocketChannel.connect(
+  Uri.parse('wss://echo.websocket.org'), // Use the WebSocket server URL
+)..stream.asBroadcastStream();
+
 void initializeAlarmManager() async {
   await AndroidAlarmManager.initialize();
 
@@ -38,7 +46,6 @@ void initializeAlarmManager() async {
 
 void backgroundTask() {
   print("Executing background task every 3 seconds");
-  // Your background task logic here
 }
 
 void startForegroundService() {

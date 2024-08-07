@@ -53,6 +53,7 @@ dependencies:
   flutter_background_service: ^5.0.5
   shared_preferences: ^2.2.3
   android_alarm_manager_plus: ^4.0.3
+  web_socket_channel: ^2.4.0
 
 dev_dependencies:
   flutter_test:
